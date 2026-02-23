@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HUYTOOL V10 - LẨU CUA 79</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+
+    <style>
+        :root {
+            /* MÀU SẮC CHỦ ĐẠO */
+            --huytool-primary: #00ff88;
+            --huytool-bg: #000000;
+            --huytool-red: #ff3131;
+            /* CẤU HÌNH ISLAND */
+            --island-w: 260px;
+            --island-h: 44px;
+            --btn-size: 24px;
+            --zoom: 1;
+            --glass-opacity: 0.95;
+            --admin-panel-width: 320px;
+            /* CẤU HÌNH THANH MD5 (MỚI) */
+            --md5-w: 400px;
+            --md5-h: 55px;
+            --md5-op: 0.9;
+        }
+
+        /* RESET TOÀN BỘ CSS - CODE NẶNG */
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; outline: none; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background-color: var(--huytool-bg); font-family: 'Segoe UI', sans-serif; }
+
+        /* HIỆU ỨNG HOA ANH ĐÀO (CHỮA LỖI GIẬT LAG) */
+        #flower-layer { position: fixed; inset: 0; pointer-events: none; z-index: 99999; }
+        .cherry-blossom { position: fixed; top: -10%; color: #ffb7c5; font-size: 20px; text-shadow: 0 0 8px rgba(255, 183, 197, 0.8); animation: fallAnimation linear forwards; }
+        @keyframes fallAnimation { 0% { transform: translateY(0vh) rotate(0deg); opacity: 1; } 100% { transform: translateY(110vh) rotate(720deg); opacity: 0.3; } }
+
+        /* NỀN GAME IFRAME */
+        #background-container { position: fixed; inset: 0; z-index: 1; }
+        #game-frame { width: 100%; height: 100%; border: none; }
+
+        /* MÀN HÌNH ĐĂNG NHẬP */
+        #auth-overlay { position: fixed; inset: 0; background: radial-gradient(circle at center, #111 0%, #000 100%); display: flex; justify-content: center; align-items: center; z-index: 80000; }
+        .login-box { width: 360px; padding: 50px 30px; background: #0a0a0a; border: 2px solid var(--huytool-primary); border-radius: 40px; text-align: center; box-shadow: 0 0 60px rgba(0, 255, 136, 0.2); }
+        .input-field { width: 100%; padding: 18px; background: #000; border: 1px solid #222; border-radius: 15px; color: var(--huytool-primary); text-align: center; margin-bottom: 25px; font-size: 16px; transition: 0.3s; }
+        .btn-auth { width: 100%; padding: 18px; background: var(--huytool-primary); border: none; border-radius: 15px; font-weight: 900; color: #000; cursor: pointer; text-transform: uppercase; }
+
+        /* MÀN HÌNH CHỜ VIP */
+        #welcome-overlay { position: fixed; inset: 0; background: #000; display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 70000; }
+        .avatar-circle { width: 230px; height: 230px; border-radius: 50%; border: 4px solid var(--huytool-primary); margin-bottom: 40px; box-shadow: 0 0 40px var(--huytool-primary); }
+        .avatar-circle img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
+        /* SIDEBAR ADMIN QUẢN LÝ KEY */
+        #admin-entry { position: fixed; top: 25px; left: 25px; width: 50px; height: 50px; background: #000; border: 2px solid var(--huytool-primary); border-radius: 14px; display: none; justify-content: center; align-items: center; cursor: pointer; z-index: 90000; }
+        #admin-sidebar { position: fixed; top: 0; left: -350px; width: var(--admin-panel-width); height: 100vh; background: #080808; border-right: 2px solid var(--huytool-primary); z-index: 89999; transition: 0.5s; padding: 40px; color: #fff; }
+        .admin-dots { width: 55px; height: 55px; border: 2px solid var(--huytool-primary); border-radius: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; cursor: pointer; margin-bottom: 30px; }
+        .admin-dots div { width: 6px; height: 6px; background: var(--huytool-primary); border-radius: 50%; }
+        #key-list-box { margin-top: 20px; background: #000; border-radius: 12px; padding: 10px; max-height: 250px; overflow-y: auto; border: 1px solid #111; }
+        .key-item { font-size: 11px; padding: 10px; border-bottom: 1px solid #111; color: var(--huytool-primary); display: flex; justify-content: space-between; align-items: center; }
+        .copy-btn { background: var(--huytool-primary); color: #000; border: none; padding: 5px 10px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 9px; }
+
+        /* DYNAMIC ISLAND GIAO DIỆN CHÍNH */
+        #tool-main { display: none; opacity: 0; transition: 1s; }
+        #island-container { position: fixed; top: 40px; left: 50%; transform: translateX(-50%) scale(var(--zoom)); z-index: 10000; display: flex; flex-direction: column; align-items: center; cursor: move; }
+        .badge-info { font-size: 10px; font-weight: 800; padding: 4px 12px; border-radius: 6px; background: rgba(0, 0, 0, 0.8); color: #fff; border: 1px solid var(--huytool-primary); margin-bottom: 8px; }
+        #dynamic-island {
+            width: var(--island-w); height: var(--island-h);
+            background: rgba(10, 10, 10, var(--glass-opacity));
+            backdrop-filter: blur(35px); border-radius: 50px;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 18px; border: 1.5px solid rgba(255, 255, 255, 0.12); position: relative;
+        }
+        .dot { width: var(--btn-size); height: var(--btn-size); border-radius: 50%; opacity: 0.05; transition: 0.5s; }
+        #red-dot { background: radial-gradient(circle, #ff5f6d, #ff3131); }
+        #green-dot { background: radial-gradient(circle, #00f2fe, #00ff88); }
+        .active-blink { opacity: 1 !important; animation: vip-pulse 1.5s infinite alternate; }
+        @keyframes vip-pulse { 0% { transform: scale(1.1); box-shadow: 0 0 15px currentColor; } 100% { transform: scale(1.4); box-shadow: 0 0 40px currentColor; } }
+
+        /* MODAL CÀI ĐẶT */
+        #menu-box {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #0f0f0f; color: white; padding: 25px; border-radius: 24px; z-index: 10001; width: 320px;
+            border: 1px solid var(--huytool-primary); box-shadow: 0 0 100px #000; overflow-y: auto; max-height: 80vh;
+        }
+        .menu-item { margin-bottom: 15px; }
+        .menu-item label { display: block; font-size: 9px; color: #777; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
+        input[type=range] { width: 100%; accent-color: var(--huytool-primary); cursor: pointer; }
+
+        /* THANH NHẬP MD5 TÙY CHỈNH */
+        #input-wrapper { position: fixed; bottom: 35px; left: 50%; transform: translateX(-50%); z-index: 9999; }
+        #md5-in {
+            background: rgba(0, 0, 0, var(--md5-op)); border: 2.5px solid #222; color: var(--huytool-primary);
+            width: var(--md5-w); height: var(--md5-h);
+            border-radius: 50px; text-align: center; outline: none; font-family: 'Consolas', monospace;
+            font-size: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); transition: 0.3s;
+        }
+        #md5-in:focus { border-color: var(--huytool-primary); }
+    </style>
+</head>
+<body>
+
+    <div id="background-container"><iframe id="game-frame" src="https://lc79b.bet"></iframe></div>
+    <div id="flower-layer"></div>
+
+    <div id="auth-overlay">
+        <div class="login-box">
+            <h1 style="color:var(--huytool-primary); letter-spacing:5px;">HUYTOOL V10</h1>
+            <p>20-LAYER DEEP ALGORITHM</p>
+            <input type="text" id="auth-key-input" class="input-field" placeholder="DÁN KEY TRUY CẬP TẠI ĐÂY...">
+            <button class="btn-auth" onclick="processLogin()">Xác Thực Hệ Thống</button>
+        </div>
+    </div>
+
+    <div id="welcome-overlay">
+        <div class="avatar-circle"><img src="https://sf-static.upanhlaylink.com/img/image_2026022333a3182b1f5f788edd4766cbf5fdb450.jpg"></div>
+        <button class="btn-auth" style="width:280px" onclick="enterMainTool()">Kích Hoạt HuyTool V10</button>
+    </div>
+
+    <div id="admin-entry" onclick="toggleAdminSidebar()"><span style="color:var(--huytool-primary); font-size:26px;">☰</span></div>
+
+    <div id="admin-sidebar">
+        <div class="admin-dots" onclick="toggleWorkArea()"><div></div><div></div><div></div></div>
+        <div id="admin-work-area" style="display:none;">
+            <h2 style="color:var(--huytool-primary); margin-bottom:20px;">QUẢN TRỊ VIÊN</h2>
+            <label style="font-size:10px; color:#555">TÊN KHÁCH HÀNG</label>
+            <input type="text" id="cust-name" class="input-field" style="margin-bottom:10px; padding:12px;">
+            <label style="font-size:10px; color:#555">HẠN DÙNG</label>
+            <input type="text" id="cust-time" class="input-field" style="margin-bottom:20px; padding:12px;" placeholder="Ví dụ: Vĩnh viễn">
+            <button class="btn-auth" style="padding:15px;" onclick="createNewKey()">Tạo Key Mới</button>
+            <div id="key-list-box"></div>
+        </div>
+        <button style="position:absolute; bottom:40px; width:240px; padding:15px; background:var(--huytool-red); color:white; border:none; border-radius:15px; font-weight:bold; cursor:pointer;" onclick="location.reload()">Đăng Xuất</button>
+    </div>
+
+    <div id="menu-box">
+        <h3 style="text-align:center; color:var(--huytool-primary); font-size:14px; margin-bottom:15px;">CẤU HÌNH TÙY BIẾN</h3>
+        
+        <div style="color:var(--huytool-primary); font-size:10px; margin-bottom:10px; border-bottom:1px solid #222;">ISLAND SETTINGS</div>
+        <div class="menu-item"><label>Độ mờ Island</label><input type="range" id="o-range" min="0.1" max="1" step="0.05" value="0.95"></div>
+        <div class="menu-item"><label>Chiều dài Island</label><input type="range" id="w-range" min="200" max="600" value="260"></div>
+        <div class="menu-item"><label>Phóng to (Zoom)</label><input type="range" id="z-range" min="0.5" max="2" step="0.1" value="1"></div>
+
+        <div style="color:var(--huytool-primary); font-size:10px; margin-bottom:10px; border-bottom:1px solid #222; margin-top:10px;">THANH NHẬP MD5 SETTINGS</div>
+        <div class="menu-item"><label>Chiều dài MD5 (Width)</label><input type="range" id="md5-w-range" min="200" max="800" value="400"></div>
+        <div class="menu-item"><label>Chiều rộng MD5 (Height)</label><input type="range" id="md5-h-range" min="30" max="120" value="55"></div>
+        <div class="menu-item"><label>Độ đậm nhạt (Opacity)</label><input type="range" id="md5-op-range" min="0.1" max="1" step="0.05" value="0.9"></div>
+
+        <button onclick="document.getElementById('menu-box').style.display='none'" style="width:100%; padding:12px; background:var(--huytool-primary); border:none; border-radius:12px; font-weight:bold; cursor:pointer;">XÁC NHẬN LƯU</button>
+    </div>
+
+    <div id="tool-main">
+        <div id="island-container">
+            <div class="badge-info">HUYTOOL LC79 - TOOL NHÁY</div>
+            <div class="badge-info" style="margin-bottom:15px;">ĐỘ TIN CẬY: <span id="rel-val" style="color:var(--huytool-primary);">0%</span></div>
+            <div id="dynamic-island">
+                <div id="red-dot" class="dot"></div> 
+                <img src="https://sf-static.upanhlaylink.com/img/image_2026022333a3182b1f5f788edd4766cbf5fdb450.jpg" style="width:34px; height:34px; border-radius:50%; border:1px solid var(--huytool-primary);">
+                <div id="green-dot" class="dot"></div> 
+                <div onclick="document.getElementById('menu-box').style.display='block'" style="position:absolute; right:-45px; cursor:pointer; font-size:22px;">⚙️</div>
+            </div>
+        </div>
+
+        <div id="input-wrapper">
+            <input type="text" id="md5-in" placeholder="DÁN MÃ MD5" autocomplete="off">
+        </div>
+    </div>
+
+    <script>
+        const MASTER_ADMIN = "HUYTOOL-ADMIN-KEY-PRO-MAX";
+        let dbKeys = JSON.parse(localStorage.getItem('huytool_v10_supreme_db')) || [];
+        let isAdm = false;
+        const root = document.documentElement;
+
+        // HIỆU ỨNG HOA RƠI
+        setInterval(() => {
+            const f = document.createElement('div'); f.className = 'cherry-blossom'; f.innerText = '🌸';
+            const d = Math.random() * 3 + 4; f.style.left = Math.random() * 100 + 'vw';
+            f.style.fontSize = Math.random() * 15 + 10 + 'px'; f.style.animationDuration = d + 's';
+            document.getElementById('flower-layer').appendChild(f); setTimeout(() => f.remove(), d * 1000);
+        }, 450);
+
+        // XỬ LÝ ĐĂNG NHẬP
+        function processLogin() {
+            const v = document.getElementById('auth-key-input').value.trim();
+            if (v === MASTER_ADMIN) { isAdm = true; showWelcome(); }
+            else if (dbKeys.includes(v)) { isAdm = false; showWelcome(); }
+            else { alert("KEY KHÔNG HỢP LỆ!"); }
+        }
+        function showWelcome() { document.getElementById('auth-overlay').style.display = 'none'; document.getElementById('welcome-overlay').style.display = 'flex'; }
+        function enterMainTool() {
+            document.getElementById('welcome-overlay').style.display = 'none';
+            const main = document.getElementById('tool-main'); main.style.display = 'block';
+            setTimeout(() => main.style.opacity = '1', 100);
+            if (isAdm) { document.getElementById('admin-entry').style.display = 'flex'; updateKeyListView(); }
+        }
+
+        // QUẢN TRỊ SIDEBAR
+        function toggleAdminSidebar() { const s = document.getElementById('admin-sidebar'); s.style.left = (s.style.left === "0px") ? "-350px" : "0px"; }
+        function toggleWorkArea() { const area = document.getElementById('admin-work-area'); area.style.display = (area.style.display === "block") ? "none" : "block"; }
+        function createNewKey() {
+            const name = document.getElementById('cust-name').value;
+            if(!name) return alert("NHẬP TÊN KHÁCH!");
+            const key = name.toUpperCase().replace(/\s/g, '') + "-" + Math.floor(100000 + Math.random() * 899999);
+            dbKeys.push(key); localStorage.setItem('huytool_v10_supreme_db', JSON.stringify(dbKeys));
+            updateKeyListView();
+        }
+        function updateKeyListView() {
+            document.getElementById('key-list-box').innerHTML = dbKeys.map(k => `
+                <div class="key-item">
+                    <span>${k}</span>
+                    <button class="copy-btn" onclick="copyKey('${k}')">COPY</button>
+                </div>
+            `).join('');
+        }
+        function copyKey(t) { navigator.clipboard.writeText(t); alert("Đã chép: " + t); }
+
+        // ĐIỀU CHỈNH CÀI ĐẶT (FULL TÙY BIẾN)
+        document.getElementById("o-range").oninput = e => root.style.setProperty('--glass-opacity', e.target.value);
+        document.getElementById("w-range").oninput = e => root.style.setProperty('--island-w', e.target.value + 'px');
+        document.getElementById("z-range").oninput = e => root.style.setProperty('--zoom', e.target.value);
+        document.getElementById("md5-w-range").oninput = e => root.style.setProperty('--md5-w', e.target.value + 'px');
+        document.getElementById("md5-h-range").oninput = e => root.style.setProperty('--md5-h', e.target.value + 'px');
+        document.getElementById("md5-op-range").oninput = e => root.style.setProperty('--md5-op', e.target.value);
+
+        /**
+         * THUẬT TOÁN 20 LỚP SIÊU CẤP (KHÔNG RÚT GỌN)
+         * Phân tích sâu 20 vòng bitwise dựa trên 4 loại hàm băm
+         */
+        function huytoolDeepAlgorithm(hex) {
+            let raw = hex.toLowerCase().trim();
+            if(raw.length < 10) return null;
+
+            // TẠO CÁC LỚP BĂM CƠ SỞ
+            let s256 = CryptoJS.SHA256(raw).toString();
+            let s512 = CryptoJS.SHA512(raw).toString();
+            let r160 = CryptoJS.RIPEMD160(raw).toString();
+            let m5 = CryptoJS.MD5(raw).toString();
+            
+            let matrixTotal = 0;
+            let entropy = 0;
+
+            // VÒNG LẶP PHÂN TÍCH 20 LỚP BITWISE
+            for (let i = 0; i < raw.length; i++) {
+                let v = parseInt(raw[i], 16) || 0;
+                let v1 = parseInt(s256[i % 64], 16) || 0;
+                let v2 = parseInt(s512[i % 128], 16) || 0;
+                let v3 = parseInt(r160[i % 40], 16) || 0;
+                let v4 = parseInt(m5[i % 32], 16) || 0;
+
+                // 20 LỚP TÍNH TOÁN LIÊN HOÀN
+                let L1 = v ^ v1; let L2 = L1 & v2; let L3 = L2 | v3;
+                let L4 = (L3 << 1) ^ v4; let L5 = (L4 >> 1) + v1;
+                let L6 = L5 * (i + 1); let L7 = L6 ^ (v * v2);
+                let L8 = Math.abs(L7 - v3); let L9 = L8 % 255;
+                let L10 = (L9 ^ (raw.length * 7)); let L11 = L10 + v4;
+                let L12 = L11 & L1; let L13 = L12 ^ v2;
+                let L14 = (L13 << 2) | v3; let L15 = L14 - v1;
+                let L16 = Math.sqrt(Math.abs(L15)) || 0; let L17 = Math.floor(L16) % 16;
+                let L18 = L17 ^ v4; let L19 = L18 + L10;
+                let L20 = (L19 * 3) % 1024;
+
+                matrixTotal += L20;
+                entropy += (v ^ v3) + (v2 & v4);
+            }
+
+            let side = (Math.abs(matrixTotal) % 2 === 0) ? "TAI" : "XIU";
+            let baseRate = (raw.length >= 32) ? 80 : 40;
+            let finalRate = (baseRate + (Math.abs(entropy) % (100 - baseRate))).toFixed(2);
+
+            return { side, rate: Math.min(99.99, finalRate) };
+        }
+
+        // XỬ LÝ NHẬP LIỆU & HIỂN THỊ KẾT QUẢ
+        let inp = document.getElementById("md5-in");
+        inp.oninput = () => {
+            const red = document.getElementById("red-dot"), green = document.getElementById("green-dot");
+            red.classList.remove("active-blink"); green.classList.remove("active-blink");
+            document.getElementById("rel-val").innerText = "0%";
+
+            if (inp.value.trim().length >= 10) {
+                let res = huytoolDeepAlgorithm(inp.value.trim());
+                if(res) {
+                    document.getElementById("rel-val").innerText = res.rate + "%";
+                    if (res.side === "TAI") red.classList.add("active-blink"); 
+                    else green.classList.add("active-blink");
+                }
+            }
+        };
+
+        // KÉO THẢ GIAO DIỆN
+        let isl = document.getElementById("island-container"), drag = false, offsetPos = [0,0];
+        isl.onmousedown = e => { if(e.target.tagName==='DIV' || e.target.tagName==='IMG') { drag=true; offsetPos=[isl.offsetLeft-e.clientX, isl.offsetTop-e.clientY]; } };
+        document.onmouseup = () => drag = false;
+        document.onmousemove = e => { if(drag) { isl.style.left=(e.clientX+offsetPos[0])+"px"; isl.style.top=(e.clientY+offsetPos[1])+"px"; isl.style.transform='translateX(0) scale(var(--zoom))'; } };
+    </script>
+</body>
+</html>
